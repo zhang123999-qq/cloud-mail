@@ -18,27 +18,20 @@ const oauthService = {
 
 		const oauthRow = await this.getById(c, oauthUserId);
 
-		let userRow = await userService.selectByIdIncludeDel(c, oauthRow.userId);
+		if (!oauthRow) throw new BizError(t('authExpired'));
+		if (oauthRow.userId !== 0) throw new BizError('用户已绑定有邮箱');
 
-		if (userRow) {
-			throw new BizError('用户已绑定有邮箱')
-		}
-
-		await loginService.register(c, { email, password: cryptoUtils.genRandomPwd(), code }, true);
-
-		userRow = await userService.selectByEmail(c, email);
-
-		orm(c).update(oauth).set({ userId: userRow.userId }).where(eq(oauth.oauthUserId, oauthUserId)).run();
+		const { userId } = await loginService.register(c, { email, password: cryptoUtils.genRandomPwd(), code }, oauthRow);
 
 		// 自定义：GitHub 登录绑定成功后，按配置域名自动创建邮箱账号
 		// 前缀取 GitHub 用户名，仅保留英文字母和阿拉伯数字
 		if (oauthRow.platform === 'github') {
-			await this.autoCreateAccounts(c, userRow.userId, oauthRow.username);
+			await this.autoCreateAccounts(c, userId, oauthRow.username);
 		}
 
 		const jwtToken = await loginService.login(c, { email, password: null }, true);
 
-		return { userInfo: oauthRow, token: jwtToken}
+		return { userInfo: { ...oauthRow, userId }, token: jwtToken };
 	},
 
 	async autoCreateAccounts(c, userId, githubUsername) {
