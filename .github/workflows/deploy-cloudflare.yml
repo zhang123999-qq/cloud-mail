@@ -233,28 +233,25 @@ jobs:
           echo "worker_url=$WORKER_URL" >> $GITHUB_OUTPUT
           echo "✅ Setup completed."
 
-      - name: ♻️ 初始化数据库 / Initialize database
+      - name: ♻️ 健康检查 / Health check
         run: |
-          echo "🛠️ Starting database initialization..."
+          echo "🛠️ Checking deployed site..."
           sleep 15
-          
           WORKER_URL="${CUSTOM_DOMAIN:+https://$CUSTOM_DOMAIN}"
           WORKER_URL="${WORKER_URL:-${{ steps.deploy.outputs.worker_url }}}"
-          
           if [ -z "$WORKER_URL" ]; then
             echo "❌ Preview URL not available. Please set CUSTOM_DOMAIN."
             exit 1
           fi
-          
-          HTTP_CODE=$(curl -sL -w "%{http_code}" -o response.txt "$WORKER_URL/api/init/${JWT_SECRET}")
-          RESPONSE_BODY=$(cat response.txt)
-
-          if [ "$RESPONSE_BODY" = "success" ]; then
-            echo "✅ Setup completed."
-          else
-            echo "❌ Failed. HTTP: $HTTP_CODE, Response: $RESPONSE_BODY"
+          # v3.7 起数据库在首次请求时自动迁移，触发一次 setting 查询完成迁移
+          HTTP_CODE=$(curl -sL -A "Mozilla/5.0" -w "%{http_code}" -o response.txt "$WORKER_URL/api/setting/websiteConfig" || true)
+          echo "websiteConfig HTTP: $HTTP_CODE"
+          head -c 500 response.txt; echo
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Health check failed."
             exit 1
           fi
+          echo "✅ Setup completed."
 
       - name: 🗑️ 删除运行记录 / Delete workflow runs
         uses: GitRML/delete-workflow-runs@main
