@@ -3,9 +3,9 @@ import { scanTags, renderTags } from '../utils/html-tags';
 export default function emailHtmlTemplate(html, nonce) {
 	html = html.replace(/{{domain}}/g, '/');
 	const tags = scanTags(html, (name, tail, closing) => !closing &&
-		(/^(script|iframe|object|embed|base|meta)$/.test(name) || /\b(?:on[\w-]*|srcdoc|href|src|action|formaction|poster|background)\s*=/i.test(tail)));
+		(/^(script|iframe|object|embed|base|meta|form|input|button|select|textarea|video|audio)$/.test(name) || /\b(?:on[\w-]*|srcdoc|href|src|action|formaction|poster|background)\s*=/i.test(tail)));
 	for (const tag of tags) {
-		if (/^(script|iframe|object|embed|base|meta)$/.test(tag.name)) {
+		if (/^(script|iframe|object|embed|base|meta|form|input|button|select|textarea|video|audio)$/.test(tag.name)) {
 			tag.remove = true;
 			continue;
 		}

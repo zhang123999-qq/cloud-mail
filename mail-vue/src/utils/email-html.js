@@ -1,6 +1,22 @@
 import DOMPurify from 'dompurify'
 
+// 邮件正文是不可信输入：剥掉 <style> 里的 @import 外链 CSS，
+// 以及 style 属性中的 expression()/javascript:（旧 IE 向量，纵深防御）。
+DOMPurify.addHook('afterSanitizeElements', (node) => {
+    if (node.tagName !== 'STYLE') return
+    node.textContent = (node.textContent || '')
+        .replace(/@import\b[^;]*(?:;|$)/gi, '')
+        .replace(/expression\s*\(/gi, '')
+        .replace(/javascript\s*:/gi, '')
+})
+
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    const style = node.getAttribute?.('style')
+    if (style && /(?:expression\s*\(|javascript\s*:)/i.test(style)) {
+        node.setAttribute('style', style
+            .replace(/expression\s*\([^)]*\)/gi, '')
+            .replace(/javascript\s*:/gi, ''))
+    }
     if (node.tagName !== 'A' || node.getAttribute('target')?.toLowerCase() !== '_blank') return
     const rel = new Set((node.getAttribute('rel') || '').split(/\s+/).filter(Boolean))
     rel.add('noopener')
@@ -8,11 +24,16 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     node.setAttribute('rel', [...rel].join(' '))
 })
 
-export function sanitizeEmailHtml(html, { returnDom = false } = {}) {
+export function sanitizeEmailHtml(html, { returnDom = false, wholeDocument = true } = {}) {
     return DOMPurify.sanitize(html || '', {
         RETURN_DOM: returnDom,
-        WHOLE_DOCUMENT: true,
+        WHOLE_DOCUMENT: wholeDocument,
         ADD_ATTR: ['target'],
+        // 禁表单（钓鱼登录表单）和自动播放媒体，邮件正文不需要这些。
+        FORBID_TAGS: ['form', 'input', 'button', 'select', 'textarea', 'option',
+            'video', 'audio', 'source', 'track',
+            'link', 'meta', 'base', 'frame', 'frameset'],
+        FORBID_ATTR: ['formaction', 'ping'],
     })
 }
 

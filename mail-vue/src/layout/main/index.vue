@@ -21,6 +21,7 @@ import {useEmailStore} from '@/store/email.js'
 import {useCurrentFolder} from '@/composables/useCurrentFolder.js'
 import { useRoute } from 'vue-router'
 import { hasPerm } from "@/perm/perm.js"
+import { sanitizeEmailHtml } from "@/utils/email-html.js"
 
 const settingStore = useSettingStore()
 const uiStore = useUiStore();
@@ -88,7 +89,7 @@ function showNotice(data) {
 
   elNotification = ElNotification({
     title: data.noticeTitle,
-    message: `<div style="width: 100%;height: 100%;">${data.noticeContent}</div>`,
+    message: `<div style="width: 100%;height: 100%;">${sanitizeEmailHtml(data.noticeContent, {wholeDocument: false})}</div>`,
     type: data.noticeType === 'none' ? '' : data.noticeType,
     duration: data.noticeDuration,
     position: data.noticePosition,
